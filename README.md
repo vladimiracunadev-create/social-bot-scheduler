@@ -231,6 +231,7 @@ pruebas y limitaciones declaradas en
 | 🎓 **Guías** | [docs/INSTALL.md](docs/INSTALL.md) \| [docs/VERIFICATION_GUIDE.md](docs/VERIFICATION_GUIDE.md) |
 | 🛠️ **Operación** | [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md) \| [n8n/README.md](n8n/README.md) |
 | 📊 **Business Intelligence** | [docs/POWER_BI_INTEGRATION.md](docs/POWER_BI_INTEGRATION.md) — exportación de solo lectura a Power BI (casos 09, 13 y 16) |
+| 🧩 **Integraciones transversales** | [docs/INTEGRATIONS_MATRIX.md](docs/INTEGRATIONS_MATRIX.md) — matriz caso ↔ herramienta analítica y su estado |
 | 🛣️ **Progreso** | [ROADMAP.md](ROADMAP.md) |
 | 🌐 **Sitio publicado** | [vladimiracunadev-create.github.io/social-bot-scheduler](https://vladimiracunadev-create.github.io/social-bot-scheduler/) |
 

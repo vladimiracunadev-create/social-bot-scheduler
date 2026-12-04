@@ -1,8 +1,46 @@
-clean: ## Limpieza estandar (contenedores y volumenes del proyecto)
+clean: ## Limpieza SEGURA: contenedores y redes de este proyecto (conserva datos)
 	python3 hub.py clean
 
-nuke: ## LIMPIEZA TOTAL (borra todo: imagenes base, volumenes, redes y cache)
-	docker system prune -a -f --volumes
+estado-docker: ## Que hay levantado de este proyecto (contenedores, volumenes, redes)
+	python3 scripts/docker_guard.py estado
+
+consumo: ## Informe de disco y memoria que consume este proyecto en Docker
+	python3 hub.py consumo
+
+detener-caso: ## Detiene un caso y deja el nucleo arriba (uso: make detener-caso CASO=case01)
+	docker-compose --profile $(CASO) stop
+
+clean-volumenes: ## IRREVERSIBLE: borra los volumenes de ESTE proyecto (pide CONFIRMAR=si)
+ifeq ($(CONFIRMAR),si)
+	python3 hub.py clean --volumenes --si-quiero-borrar-datos
+else
+	@echo "Esto borra los datos de todas las bases de datos del laboratorio."
+	@echo "Si es lo que quieres: make clean-volumenes CONFIRMAR=si"
+	@exit 1
+endif
+
+clean-imagenes: ## IRREVERSIBLE: borra las imagenes construidas por ESTE proyecto (pide CONFIRMAR=si)
+ifeq ($(CONFIRMAR),si)
+	python3 hub.py clean --imagenes --si-quiero-borrar-datos
+else
+	@echo "Esto obliga a reconstruir las imagenes del proyecto en el proximo arranque."
+	@echo "Si es lo que quieres: make clean-imagenes CONFIRMAR=si"
+	@exit 1
+endif
+
+nuke: ## RETIRADO: 'docker system prune -a --volumes' borraba otros proyectos de la maquina
+	@echo "'make nuke' fue retirado a proposito."
+	@echo ""
+	@echo "Ejecutaba 'docker system prune -a -f --volumes', que no distingue este"
+	@echo "proyecto de los demas del computador: borraba imagenes, volumenes y cache"
+	@echo "de CUALQUIER otro proyecto Docker de la maquina."
+	@echo ""
+	@echo "Alternativas acotadas a este proyecto:"
+	@echo "  make clean                               contenedores y redes (conserva datos)"
+	@echo "  make clean-volumenes CONFIRMAR=si        + volumenes de este proyecto"
+	@echo "  make clean-imagenes  CONFIRMAR=si        + imagenes de este proyecto"
+	@echo "  make consumo                             cuanto ocupa antes de decidir"
+	@exit 1
 
 check: ## Verifica recursos fisicos de la maquina (CPU, RAM, Disco)
 	python3 check_resources.py

@@ -311,21 +311,93 @@ def ejecutar_doctor():
     log_audit("doctor", "EXITO")
 
 
-def limpiar_todo():
+def limpiar_entorno(volumenes=False, imagenes=False, autorizado=False):
     """
-    Realiza una limpieza profunda del entorno Docker para garantizar el uso óptimo.
+    Limpieza de recursos Docker acotada a ESTE proyecto.
+
+    Contexto:
+        La versión anterior de esta función ejecutaba
+        ``docker-compose down -v --rmi all`` seguido de ``docker system prune``.
+        El ``-v`` borraba los datos de todas las bases de datos del laboratorio
+        y el ``prune`` alcanzaba imágenes y cachés de **otros proyectos** del
+        mismo computador. Eso no es una limpieza: es pérdida de datos.
+
+    Mecanismo:
+        Delega en ``scripts/docker_guard.py``, que enumera y elimina recursos
+        filtrando por la etiqueta ``com.docker.compose.project``. Por defecto
+        solo elimina contenedores y redes del proyecto; los volúmenes (datos) y
+        las imágenes se conservan. Lo irreversible exige autorización explícita.
+
+    Args:
+        volumenes (bool): Si es True, además borra los volúmenes del proyecto.
+        imagenes (bool): Si es True, además borra las imágenes del proyecto.
+        autorizado (bool): Autorización explícita para los dos anteriores.
     """
-    safe_print("🧹 Iniciando limpieza profunda del entorno Docker...")
+    from scripts.docker_guard import (
+        AuthorizationRequired,
+        DockerGuard,
+        human_bytes,
+        project_name,
+    )
+
+    guard = DockerGuard(project=project_name())
     try:
-        # 1. Detener y eliminar contenedores, redes y volúmenes
-        subprocess.run(["docker-compose", "down", "-v", "--rmi", "all"], check=True)
-        # 2. Prune total (imágenes huérfanas, caches, etc.)
-        subprocess.run(["docker", "system", "prune", "-f"], check=True)
-        safe_print("✅ Limpieza completada exitosamente.")
-        log_audit("limpiar-todo", "EXITO")
-    except subprocess.CalledProcessError as e:
-        safe_print(f"❌ Error durante la limpieza: {e}")
-        log_audit("limpiar-todo", "FALLO", str(e))
+        antes = guard.usage()
+        safe_print(
+            f"Antes de limpiar: {antes.containers_running} contenedores activos, "
+            f"{human_bytes(antes.disk_bytes)} en disco del proyecto."
+        )
+        safe_print("Limpieza segura del proyecto (conserva volúmenes e imágenes)...")
+        resultado = guard.clean()
+        safe_print(
+            f"  contenedores eliminados: {len(resultado['containers'])}\n"
+            f"  redes eliminadas:        {len(resultado['networks'])}"
+        )
+        if volumenes:
+            borrados = guard.purge_volumes(autorizado)
+            safe_print(f"  volúmenes eliminados:    {len(borrados)}")
+        if imagenes:
+            borradas = guard.purge_images(autorizado)
+            safe_print(f"  imágenes eliminadas:     {len(borradas)}")
+        huerfanos = resultado["orphaned_volumes"]
+        if huerfanos and not volumenes:
+            safe_print(
+                f"  Aviso: {len(huerfanos)} volúmenes anónimos quedan huérfanos.\n"
+                "  Pertenecen a servicios con estado que no declaran volumen "
+                "nombrado en\n  docker-compose.yml, así que sus datos nunca "
+                "fueron persistentes.\n  Detalle: docs/DOCKER_RESOURCES.md"
+            )
+        if not volumenes and not imagenes:
+            safe_print(
+                "Los volúmenes nombrados y las imágenes se conservan. Para "
+                "borrarlos:\n  python hub.py clean --volumenes "
+                "--si-quiero-borrar-datos"
+            )
+        log_audit("clean", "EXITO")
+    except AuthorizationRequired as e:
+        safe_print(f"Operación no autorizada: {e}")
+        log_audit("clean", "FALLO", "sin autorizacion")
+    except Exception as e:
+        safe_print(f"Error durante la limpieza: {e}")
+        log_audit("clean", "FALLO", str(e))
+
+
+def informe_consumo(formato_json=False):
+    """
+    Informa del consumo de disco y memoria de los recursos Docker del proyecto.
+
+    Sirve para el requisito de "registro del almacenamiento y memoria
+    utilizados": mide antes y después de levantar un caso sin tocar nada.
+    """
+    from scripts.docker_guard import DockerGuard, project_name, render_usage
+
+    guard = DockerGuard(project=project_name())
+    usage = guard.usage()
+    if formato_json:
+        safe_print(json.dumps(usage.as_dict(), indent=2, ensure_ascii=False))
+    else:
+        safe_print(render_usage(usage))
+    log_audit("consumo", "EXITO")
 
 
 def gestionar_stack(accion, full=False, observability=False, edge=False):
@@ -427,9 +499,36 @@ def main():
     subparsers.add_parser(
         "down", help="Detiene y mantiene los contenedores (docker-compose down)"
     )
-    subparsers.add_parser(
+    clean_parser = subparsers.add_parser(
         "clean",
-        help="Limpieza total: elimina contenedores, volúmenes e imágenes (PRUNE)",
+        help=(
+            "Limpieza SEGURA del proyecto: elimina contenedores y redes, y "
+            "conserva volúmenes e imágenes."
+        ),
+    )
+    clean_parser.add_argument(
+        "--volumenes",
+        action="store_true",
+        help="IRREVERSIBLE: borra también los volúmenes (datos de las BBDD).",
+    )
+    clean_parser.add_argument(
+        "--imagenes",
+        action="store_true",
+        help="IRREVERSIBLE: borra también las imágenes construidas por el proyecto.",
+    )
+    clean_parser.add_argument(
+        "--si-quiero-borrar-datos",
+        dest="autorizado",
+        action="store_true",
+        help="Autorización explícita, obligatoria para --volumenes y --imagenes.",
+    )
+
+    consumo_parser = subparsers.add_parser(
+        "consumo",
+        help="Informa del disco y la memoria que consume este proyecto en Docker.",
+    )
+    consumo_parser.add_argument(
+        "--json", action="store_true", help="Salida en JSON para registrarla."
     )
 
     args = parser.parse_args()
@@ -446,7 +545,9 @@ def main():
     elif args.command == "down":
         gestionar_stack("down")
     elif args.command == "clean":
-        limpiar_todo()
+        limpiar_entorno(args.volumenes, args.imagenes, args.autorizado)
+    elif args.command == "consumo":
+        informe_consumo(args.json)
     else:
         # Si no se pasa comando, mostrar ayuda
         parser.print_help()

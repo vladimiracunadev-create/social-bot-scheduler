@@ -190,6 +190,13 @@ jobs:
           pytest --cov=cases/01-python-to-php/origin/src/social_bot cases/01-python-to-php/origin/tests/
           pytest --cov=cases/02-python-to-go/origin/src/social_bot cases/02-python-to-go/origin/tests/
 
+      - name: Test analytics layers and Docker guard
+        # Las capas analiticas transversales (Power BI, y las que se anaden sobre
+        # los casos existentes) y el guardia de recursos Docker viven en tests/.
+        # Ninguna toca Docker ni los motores: usan dobles de prueba, asi que
+        # corren aqui en segundos.
+        run: pytest tests/ -q
+
       - name: Compile Python destination cases
         run: |
           python -m py_compile check_resources.py hub.py scripts/validate_case_matrix.py scripts/check_runtime_security.py
