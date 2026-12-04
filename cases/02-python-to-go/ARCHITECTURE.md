@@ -125,7 +125,41 @@ Dashboard: [`http://localhost:8082`](http://localhost:8082)
 
 ## 🔗 Enlaces
 
+## 📊 Capa analítica — Metabase (opcional)
+
+La MariaDB de este caso es el **banco de pruebas de compatibilidad** de la capa
+de BI: Metabase no publica un conector de MariaDB, así que usa el de MySQL y
+este caso comprueba que basta.
+
+```mermaid
+%%{init: {'theme':'base','themeVariables':{'fontSize':'26px','fontFamily':'Segoe UI, Arial, sans-serif'},'flowchart':{'useMaxWidth':true,'htmlLabels':false,'nodeSpacing':55,'rankSpacing':70,'padding':16,'diagramPadding':16}}}%%
+flowchart LR
+    REC["dest-go<br/>receptor"]
+    DB[("MariaDB 10.11<br/>social_posts")]
+    RO{{"metabase_ro_02<br/>GRANT SELECT"}}
+    MB["Metabase :3001<br/>conector mysql"]
+    PAN["Panel del caso 02<br/>5 preguntas"]
+
+    REC -->|INSERT| DB
+    DB -->|SELECT| RO
+    RO --> MB
+    MB --> PAN
+```
+
+El contenedor de Metabase es **el mismo** que sirve al caso 01: una herramienta
+puede cubrir varios casos sin replicar su infraestructura. Lo que se añade aquí
+es una conexión y una colección.
+
+**Lo que esta capa NO toca:** el emisor, el receptor, el workflow de n8n, el
+esquema de `social_posts`, el puerto 8082 ni las credenciales con las que el
+receptor escribe.
+
+Guía completa: [docs/METABASE_INTEGRATION.md](../../docs/METABASE_INTEGRATION.md).
+
+---
+
 - 📄 [README del caso](README.md)
+- 📊 [Integración con Metabase](../../docs/METABASE_INTEGRATION.md)
 - 🗺️ [Arquitectura global del laboratorio](../../docs/ARCHITECTURE.md)
 - 🛡️ [Guardrails de resiliencia](../../docs/GUARDRAILS.md)
 - 🧩 [Índice de casos](../../docs/CASES_INDEX.md)

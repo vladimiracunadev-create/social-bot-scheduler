@@ -37,8 +37,8 @@
 - Levanta Metabase como **contenedor opcional** (puerto 3001), fuera del perfil
   `full` y fuera del `docker-compose.yml` principal.
 - Crea en el motor del caso un usuario con **únicamente `SELECT`**.
-- Da de alta la conexión y publica **cinco preguntas versionadas** por API, de
-  forma idempotente.
+- Da de alta la conexión y publica **cinco preguntas y un panel** versionados,
+  por API y de forma idempotente.
 - Comprueba, con una escritura real, que el motor rechaza cualquier
   modificación desde esa conexión.
 
@@ -196,6 +196,21 @@ pensadas para medir salud de la integración, no vanidad.
 | **Programaciones pendientes** | Lo que está en cola ahora mismo | La pregunta operativa del caso |
 | **Reintentos del emisor** | Cuerpos repetidos con identificadores distintos | El receptor deduplica por `id`; un emisor que reintenta con `id` nuevo entra dos veces y sólo esto lo ve |
 
+### El panel
+
+Las cinco preguntas se publican además en un **panel**, que es el equivalente
+al informe de la capa de Power BI: una sola pantalla que se mira de un vistazo.
+
+La colocación está en `DASHBOARD_LAYOUT` (`provision.py`) y **no es
+decorativa**: arriba el estado general a lo ancho, debajo las dos lecturas que
+se comparan entre sí, y al final los dos detalles operativos. Dos pruebas
+comprueban que las tarjetas no se solapan y que caben en la rejilla de 24
+columnas de Metabase.
+
+Al reaprovisionar se **reemplaza** la lista completa de tarjetas en vez de
+añadir: acumular duplicados es el modo de fallo típico de un panel configurado
+por API.
+
 > **Por qué el SQL vive en código y no sólo dentro de Metabase.** Una pregunta
 > creada a mano existe únicamente en el volumen de la instancia: no se revisa en
 > un *pull request*, no se reproduce en otra instalación y desaparece si alguien
@@ -268,12 +283,12 @@ pregunta que **nadie previó**, y por eso justifica su coste en memoria.
 | Qué | Dónde | Estado |
 | :--- | :--- | :--- |
 | Usuario de solo lectura, redacción y consultas (51 pruebas) | `tests/metabase/test_readonly_and_queries.py` | 🟢 Real |
-| Aprovisionamiento por API (16 pruebas) | `tests/metabase/test_provision.py` | 🟢 Real |
+| Aprovisionamiento por API y panel (23 pruebas) | `tests/metabase/test_provision.py` | 🟢 Real |
 | Caso 01 contra MySQL 8 levantado | §11.1 | 🟢 Real |
 | Caso 02 contra MariaDB 10.11 levantado | §11.2 | 🟢 Real |
 | Caso 10 (PostgreSQL) | — | ⚪ Pendiente |
 
-Total de la capa: **67 pruebas**.
+Total de la capa: **74 pruebas**.
 
 Ninguna prueba abre un socket ni toca Docker: el cliente HTTP y el ejecutor de
 comandos están sustituidos por dobles, así que la suite corre en CI en segundos.
@@ -288,9 +303,18 @@ en el momento.
 | :--- | :--- |
 | `up --caso 01` | 5 contenedores; MySQL aceptó conexiones a los 64 s |
 | 30 publicaciones por `POST /` | **30 de 30 persistidas** en `social_posts` |
-| `provision --caso 01` | Conexión id 2, colección id 5, **5 preguntas** publicadas |
+| `provision --caso 01` | Conexión id 2, colección id 5, **5 preguntas** y **1 panel** publicados |
 | `verify --caso 01` | El motor rechazó la escritura: `ERROR 1142` |
 | Consumo | 4 contenedores, 1,3 GB de RAM, 940 MB de disco del proyecto |
+
+**El panel del caso 01, con datos reales.** Es la pantalla que resume el caso:
+
+![Panel del caso 01 en Metabase](images/metabase/08-caso01-panel.jpg)
+
+Arriba, las siete cifras de *Salud de la integración*. En el medio, volumen por
+canal y actividad diaria. Abajo, las programaciones que siguen en cola y los
+reintentos del emisor: `pub-dup-a` y `pub-dup-b`, dos identificadores distintos
+con el mismo cuerpo.
 
 ![Aprovisionamiento y verificación del caso 01](images/metabase/01-caso01-cli.png)
 
@@ -329,10 +353,14 @@ caso y el otro.
 | :--- | :--- |
 | `up --caso 02` | 4 contenedores; MariaDB aceptó conexiones a los 40 s |
 | 26 mensajes por `POST /webhook` | **26 de 26 persistidos** en `social_posts` |
-| `provision --caso 02` | Conexión id 2, colección id 5, **5 preguntas** publicadas |
+| `provision --caso 02` | Conexión id 2, colección id 5, **5 preguntas** y **1 panel** publicados |
 | `verify --caso 02` | El motor rechazó la escritura: `ERROR 1142` |
 
 ![Aprovisionamiento y verificación del caso 02](images/metabase/07-caso02-cli.png)
+
+**El panel del caso 02, con datos reales de MariaDB:**
+
+![Panel del caso 02 en Metabase](images/metabase/09-caso02-panel.jpg)
 
 **La colección del caso 02.** Es la misma instancia de Metabase que sirvió al
 caso 01: una herramienta, dos casos, un contenedor.
@@ -348,7 +376,19 @@ emisor mandó `twitter`, `Twitter ` y ` TWITTER`:
 
 ![Salud de la integración del caso 02](images/metabase/06-caso02-salud-integracion.jpg)
 
-### 11.3 Dos cosas que sólo se vieron mirando la interfaz
+### 11.3 Sobre las capturas
+
+Las dos capturas de panel se tomaron **en la máquina donde corre el
+laboratorio**, con la ventana del navegador y la barra de tareas de Windows 11
+a la vista, para que se pueda comprobar su procedencia.
+
+Para abrirlas sin pedir credenciales se creó un **enlace público temporal** de
+Metabase (`enable-public-sharing`), y se **revocó inmediatamente después**: el
+ajuste volvió a `false` y la URL dejó de servir el panel. No es la forma de
+publicar un panel de verdad; fue sólo el modo de capturar la pantalla sin
+exponer una sesión administrativa.
+
+### 11.4 Dos cosas que sólo se vieron mirando la interfaz
 
 **1. MariaDB filtra el hash de la contraseña.** `SHOW GRANTS` devuelve en
 MariaDB `... IDENTIFIED BY PASSWORD '*C28C98...'`; MySQL 8 no incluye nada

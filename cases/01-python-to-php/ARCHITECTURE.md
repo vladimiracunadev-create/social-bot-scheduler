@@ -125,7 +125,49 @@ Dashboard: [`http://localhost:8081`](http://localhost:8081)
 
 ## 🔗 Enlaces
 
+## 📊 Capa analítica — Metabase (opcional)
+
+La MySQL de este caso alimenta una capa de **BI de autoservicio**. La diferencia
+con la capa de Power BI de los casos 09, 13 y 16 es el mecanismo: allí se
+exporta a CSV y se abre un `.pbix`; aquí Metabase consulta el **motor vivo**, de
+modo que una pregunta nueva no exige un paso de exportación ni tocar código.
+
+```mermaid
+%%{init: {'theme':'base','themeVariables':{'fontSize':'26px','fontFamily':'Segoe UI, Arial, sans-serif'},'flowchart':{'useMaxWidth':true,'htmlLabels':false,'nodeSpacing':55,'rankSpacing':70,'padding':16,'diagramPadding':16}}}%%
+flowchart LR
+    REC["dest-php<br/>receptor"]
+    DB[("MySQL 8<br/>social_posts")]
+    RO{{"metabase_ro_01<br/>GRANT SELECT"}}
+    MB["Metabase :3001<br/>contenedor opcional"]
+    PAN["Panel del caso 01<br/>5 preguntas"]
+
+    REC -->|INSERT| DB
+    DB -->|SELECT| RO
+    RO --> MB
+    MB --> PAN
+```
+
+**Lo que esta capa NO toca:** el emisor, el receptor, el workflow de n8n, el
+esquema de `social_posts`, el puerto 8081 ni las credenciales con las que el
+receptor escribe. Sólo añade un usuario de base con menos privilegios que los
+que ya existían.
+
+| Pieza | Dónde vive | Ámbito |
+| :--- | :--- | :--- |
+| Contenedor de Metabase | `analytics/metabase/compose.metabase.yml` | Opcional; fuera del perfil `full` |
+| Usuario de solo lectura | Creado en MySQL por `analytics/metabase/readonly.py` | `SELECT` sobre `social_bot`, nunca `*.*` |
+| Preguntas y panel | `analytics/metabase/queries.py` y `provision.py` | Versionados; se republican por API |
+
+La barrera de escritura es del **motor**, no de la herramienta: aunque alguien
+escriba un `DROP TABLE` en el editor de Metabase, MySQL lo rechaza porque el
+usuario no tiene ese privilegio.
+
+Guía completa: [docs/METABASE_INTEGRATION.md](../../docs/METABASE_INTEGRATION.md).
+
+---
+
 - 📄 [README del caso](README.md)
+- 📊 [Integración con Metabase](../../docs/METABASE_INTEGRATION.md)
 - 🗺️ [Arquitectura global del laboratorio](../../docs/ARCHITECTURE.md)
 - 🛡️ [Guardrails de resiliencia](../../docs/GUARDRAILS.md)
 - 🧩 [Índice de casos](../../docs/CASES_INDEX.md)

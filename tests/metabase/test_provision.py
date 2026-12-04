@@ -22,6 +22,7 @@ import pytest
 
 from analytics.metabase import target_for
 from analytics.metabase.provision import (
+    DASHBOARD_LAYOUT,
     MetabaseClient,
     MetabaseError,
     ProvisionResult,
@@ -42,6 +43,7 @@ class FakeClient(MetabaseClient):
         base_existente: dict | None = None,
         coleccion_existente: dict | None = None,
         tarjetas: list[dict] | None = None,
+        panel_existente: dict | None = None,
     ) -> None:
         super().__init__()
         self.ya_configurado = ya_configurado
@@ -49,6 +51,7 @@ class FakeClient(MetabaseClient):
         self.base_existente = base_existente
         self.coleccion_existente = coleccion_existente
         self.tarjetas_existentes = tarjetas or []
+        self.panel_existente = panel_existente
         self.llamadas: list[tuple[str, str, dict | None]] = []
         self.sincronizadas: list[int] = []
 
@@ -83,6 +86,8 @@ class FakeClient(MetabaseClient):
             return {"id": 42}
         if method == "POST" and path == "/api/collection":
             return {"id": 7}
+        if method == "POST" and path == "/api/dashboard":
+            return {"id": 77}
         if method == "POST" and path == "/api/card":
             return {"id": 100 + len([c for c in self.llamadas if c[1] == "/api/card"])}
         return {}
@@ -98,6 +103,9 @@ class FakeClient(MetabaseClient):
 
     def cards(self):  # type: ignore[override]
         return list(self.tarjetas_existentes)
+
+    def dashboards(self):  # type: ignore[override]
+        return [self.panel_existente] if self.panel_existente else []
 
     # -- utilidades de inspección -----------------------------------------
 
@@ -260,3 +268,66 @@ def test_el_resultado_es_serializable():
 
     resultado = ProvisionResult("01", 1, 2, {"a": 3})
     assert json.loads(json.dumps(resultado.as_dict()))["case_id"] == "01"
+
+
+# ---------------------------------------------------------------------------
+# El panel
+# ---------------------------------------------------------------------------
+
+
+def test_se_crea_un_panel_con_las_cinco_tarjetas():
+    """El panel es el equivalente al informe de la capa de Power BI."""
+    cliente = FakeClient()
+    resultado = provision_case("01", "ClaveRO", client=cliente)
+    assert resultado.dashboard_id == 77
+    assert resultado.dashboard_cards == len(DASHBOARD_LAYOUT)
+
+
+def test_el_panel_vive_en_la_coleccion_del_caso():
+    cliente = FakeClient()
+    provision_case("01", "ClaveRO", client=cliente)
+    carga = cliente.payload_de("POST", "/api/dashboard")
+    assert carga["collection_id"] == 7
+    assert carga["name"].endswith("· Panel")
+
+
+def test_las_tarjetas_del_panel_no_se_solapan():
+    """Dos tarjetas en la misma celda harian ilegible el panel."""
+    ocupadas = set()
+    for _, fila, columna, ancho, alto in DASHBOARD_LAYOUT:
+        for f in range(fila, fila + alto):
+            for c in range(columna, columna + ancho):
+                assert (f, c) not in ocupadas, f"celda repetida en {(f, c)}"
+                ocupadas.add((f, c))
+
+
+def test_las_tarjetas_caben_en_la_rejilla_de_24_columnas():
+    for _, _, columna, ancho, _ in DASHBOARD_LAYOUT:
+        assert 0 <= columna < 24
+        assert columna + ancho <= 24, "Metabase usa una rejilla de 24 columnas"
+
+
+def test_el_panel_coloca_todas_las_preguntas_publicadas():
+    publicadas = {q.slug for q in QUESTIONS}
+    colocadas = {slug for slug, *_ in DASHBOARD_LAYOUT}
+    assert colocadas == publicadas
+
+
+def test_reaprovisionar_no_duplica_las_tarjetas_del_panel():
+    """Se reemplaza la lista entera: anadir acumularia duplicados."""
+    cliente = FakeClient(panel_existente={"id": 90, "name": "x"})
+    cliente.panel_existente["name"] = f"{target_for('01').display_name} · Panel"
+    resultado = provision_case("01", "ClaveRO", client=cliente)
+    assert resultado.dashboard_id == 90
+    puestas = cliente.payload_de("PUT", "/api/dashboard/90")
+    assert len(puestas["dashcards"]) == len(DASHBOARD_LAYOUT)
+    assert "/api/dashboard" not in [p for m, p, _ in cliente.llamadas if m == "POST"]
+
+
+def test_las_tarjetas_nuevas_llevan_id_negativo():
+    """Es como la API de Metabase distingue una tarjeta nueva de una existente."""
+    cliente = FakeClient()
+    provision_case("01", "ClaveRO", client=cliente)
+    puestas = cliente.payload_de("PUT", "/api/dashboard/77")["dashcards"]
+    assert all(tarjeta["id"] < 0 for tarjeta in puestas)
+    assert all(tarjeta["card_id"] > 0 for tarjeta in puestas)

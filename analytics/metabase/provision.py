@@ -43,7 +43,7 @@ import time
 import urllib.error
 import urllib.request
 from dataclasses import dataclass, field
-from typing import Any
+from typing import Any, Sequence
 
 from analytics.metabase import HOST_PORT, MetabaseTarget, target_for
 from analytics.metabase.queries import QUESTIONS, SavedQuestion
@@ -332,6 +332,80 @@ class MetabaseClient:
         """Ejecuta una pregunta guardada y devuelve su resultado."""
         return self.request("POST", f"/api/card/{card_id}/query") or {}
 
+    # -- paneles -----------------------------------------------------------
+
+    def dashboards(self) -> list[dict[str, Any]]:
+        respuesta = self.request("GET", "/api/dashboard")
+        if isinstance(respuesta, dict):
+            return respuesta.get("data", [])
+        return respuesta or []
+
+    def upsert_dashboard(
+        self, nombre: str, descripcion: str, collection_id: int
+    ) -> int:
+        """Crea o reutiliza el panel del caso. Devuelve su id."""
+        for panel in self.dashboards():
+            if panel.get("name") == nombre:
+                return int(panel["id"])
+        creado = (
+            self.request(
+                "POST",
+                "/api/dashboard",
+                {
+                    "name": nombre,
+                    "description": descripcion,
+                    "collection_id": collection_id,
+                },
+            )
+            or {}
+        )
+        if "id" not in creado:
+            raise MetabaseError(f"no se pudo crear el panel {nombre!r}")
+        return int(creado["id"])
+
+    def set_dashboard_cards(
+        self, dashboard_id: int, layout: Sequence[tuple[int, int, int, int, int]]
+    ) -> int:
+        """Coloca las tarjetas del panel y devuelve cuántas quedaron.
+
+        ``layout`` son tuplas ``(card_id, fila, columna, ancho, alto)`` en la
+        rejilla de 24 columnas de Metabase.
+
+        Se reemplaza la lista completa en cada ejecución en vez de añadir: así
+        reaprovisionar no acumula tarjetas duplicadas, que es el modo de fallo
+        típico de un panel configurado por API.
+        """
+        dashcards = [
+            {
+                # Un id negativo le dice a Metabase que la tarjeta es nueva.
+                "id": -(indice + 1),
+                "card_id": card_id,
+                "row": fila,
+                "col": columna,
+                "size_x": ancho,
+                "size_y": alto,
+                "parameter_mappings": [],
+                "visualization_settings": {},
+            }
+            for indice, (card_id, fila, columna, ancho, alto) in enumerate(layout)
+        ]
+        self.request("PUT", f"/api/dashboard/{dashboard_id}", {"dashcards": dashcards})
+        return len(dashcards)
+
+
+# Colocación de las cinco preguntas en la rejilla de 24 columnas de Metabase.
+# El orden no es decorativo: arriba el estado general, debajo las dos lecturas
+# que se comparan entre sí, y al final los dos detalles operativos.
+#
+#   (slug, fila, columna, ancho, alto)
+DASHBOARD_LAYOUT: tuple[tuple[str, int, int, int, int], ...] = (
+    ("salud-de-la-integracion", 0, 0, 24, 3),
+    ("volumen-por-canal", 3, 0, 12, 6),
+    ("actividad-diaria", 3, 12, 12, 6),
+    ("programacion-pendiente", 9, 0, 12, 6),
+    ("reintentos-del-emisor", 9, 12, 12, 6),
+)
+
 
 @dataclass
 class ProvisionResult:
@@ -341,6 +415,8 @@ class ProvisionResult:
     database_id: int
     collection_id: int
     cards: dict[str, int]
+    dashboard_id: int | None = None
+    dashboard_cards: int = 0
     table_rows: int | None = None
 
     def as_dict(self) -> dict[str, Any]:
@@ -349,6 +425,8 @@ class ProvisionResult:
             "database_id": self.database_id,
             "collection_id": self.collection_id,
             "cards": dict(self.cards),
+            "dashboard_id": self.dashboard_id,
+            "dashboard_cards": self.dashboard_cards,
             "table_rows": self.table_rows,
         }
 
@@ -395,4 +473,26 @@ def provision_case(
             pregunta, database_id, collection_id, f"Caso {target.case_id}"
         )
 
-    return ProvisionResult(target.case_id, database_id, collection_id, tarjetas)
+    # El panel es lo que convierte cinco preguntas sueltas en una pantalla que
+    # se mira de un vistazo: el equivalente al informe de la capa de Power BI.
+    dashboard_id = cliente.upsert_dashboard(
+        f"{target.display_name} · Panel",
+        "Panel versionado en analytics/metabase/provision.py (DASHBOARD_LAYOUT). "
+        "Se regenera con `python -m analytics.metabase.cli provision`.",
+        collection_id,
+    )
+    layout = [
+        (tarjetas[slug], fila, columna, ancho, alto)
+        for slug, fila, columna, ancho, alto in DASHBOARD_LAYOUT
+        if slug in tarjetas
+    ]
+    colocadas = cliente.set_dashboard_cards(dashboard_id, layout)
+
+    return ProvisionResult(
+        target.case_id,
+        database_id,
+        collection_id,
+        tarjetas,
+        dashboard_id=dashboard_id,
+        dashboard_cards=colocadas,
+    )

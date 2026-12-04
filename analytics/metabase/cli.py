@@ -121,7 +121,14 @@ def cmd_provision(args: argparse.Namespace) -> int:
     )
     for slug, card_id in resultado.cards.items():
         print(f"    - {slug} (id {card_id})")
-    print(f"\nAbre {args.url} y entra en la colección «{target.display_name}».")
+    if resultado.dashboard_id:
+        print(
+            f"  panel:         id {resultado.dashboard_id} "
+            f"con {resultado.dashboard_cards} tarjetas"
+        )
+        print(f"\nAbre {args.url}/dashboard/{resultado.dashboard_id}")
+    else:
+        print(f"\nAbre {args.url} y entra en la colección «{target.display_name}».")
     if args.json:
         print(json.dumps(resultado.as_dict(), indent=2, ensure_ascii=False))
     return 0

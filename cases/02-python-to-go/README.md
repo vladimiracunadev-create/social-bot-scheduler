@@ -60,3 +60,69 @@ Este caso aprovecha los patrones de n8n para asegurar la entrega:
 
 *Desarrollado como parte del Social Bot Scheduler v4.0*
 
+
+---
+
+## 📊 Metabase (opcional)
+
+Este caso existe en la capa de BI por una razón concreta: **Metabase no tiene
+conector de MariaDB**. Usa el de MySQL, y la pregunta era si eso basta. La
+respuesta corta es **sí**, con una diferencia práctica que se documenta abajo.
+
+```powershell
+# 1. Levantar el caso y Metabase (overlay opcional, NO entra en el perfil `full`)
+python -m analytics.metabase.cli up --caso 02
+
+# 2. Crear el usuario de solo lectura y publicar conexión, preguntas y panel
+python -m analytics.metabase.cli provision --caso 02
+
+# 3. Comprobar que la conexión no puede escribir
+python -m analytics.metabase.cli verify --caso 02
+```
+
+El mismo panel de cinco preguntas que el caso 01, con **el mismo SQL**: ésa es
+precisamente la comprobación de compatibilidad.
+
+![Panel del caso 02 en Metabase](../../docs/images/metabase/09-caso02-panel.jpg)
+
+**Un solo contenedor de Metabase sirve a los dos casos.** Lo que se añade por
+caso es una conexión y una colección, no un servicio.
+
+### MySQL 8 frente a MariaDB 10.11: lo que divergió
+
+| Aspecto | Caso 01 (MySQL 8) | Caso 02 (MariaDB 10.11) |
+| :--- | :--- | :--- |
+| Conector de Metabase | `mysql` | `mysql` (no hay uno propio) |
+| Plugin de autenticación | `caching_sha2_password` | `mysql_native_password` |
+| Opciones JDBC | `allowPublicKeyRetrieval=true&useSSL=false` | `useSSL=false` |
+| Cliente en el contenedor | `mysql` | `mariadb` |
+| SQL de las cinco preguntas | Idéntico | Idéntico |
+
+Hay además una diferencia que sólo se ve al ejecutarlo: **MariaDB incluye el
+hash de la contraseña en la salida de `SHOW GRANTS`** y MySQL 8 no. El hash no
+es la contraseña, pero con `mysql_native_password` sirve para autenticarse sin
+conocer el original, así que `verify` lo redacta antes de imprimirlo.
+
+Guía completa: [docs/METABASE_INTEGRATION.md](../../docs/METABASE_INTEGRATION.md).
+
+---
+
+## 🐛 Defecto corregido: la persistencia no funcionaba
+
+Al conectar la capa analítica se descubrió que este caso **nunca había
+persistido en MariaDB**. El DSN no nombraba la base:
+
+```go
+// Antes: sin base en el DSN, seguido de un USE
+dsn := fmt.Sprintf("%s:%s@tcp(%s:3306)/?charset=utf8mb4...", ...)
+db.Exec("USE social_bot")
+```
+
+`database/sql` es un **pool** de conexiones: el `USE` afecta sólo a la conexión
+concreta que lo ejecutó, y el siguiente `INSERT` sale por otra que no tiene base
+seleccionada. El síntoma era un `Error 1046 (3D000): No database selected` en
+cada escritura, con el receptor devolviendo `200` igualmente.
+
+La corrección usa **dos DSN**: uno sin base para crearla, y otro que ya la
+nombra para todo lo demás, de modo que cualquier conexión del pool la tenga
+seleccionada. Ver [`dest/main.go`](dest/main.go).
