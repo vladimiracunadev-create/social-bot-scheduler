@@ -1,0 +1,58 @@
+# ==================================================================================================
+# Proyecto dbt del laboratorio — caso 10 (Java -> n8n -> Kotlin/Ktor + PostgreSQL)
+#
+# Qué problema resuelve esta capa, y por qué no es "otro dashboard"
+# -----------------------------------------------------------------
+# Power BI y Streamlit responden a "¿cómo se ve esto?". dbt responde a una
+# pregunta anterior: "¿me puedo fiar de esto?". Su producto no es un gráfico
+# sino un conjunto de tablas derivadas **versionadas** y un conjunto de
+# **pruebas de calidad de datos** que fallan cuando los datos dejan de cumplir
+# lo que se afirma de ellos.
+#
+# Dónde escribe
+# -------------
+# dbt materializa SIEMPRE en el esquema `analytics_case10`. El esquema `public`
+# del caso 10 —donde vive `social_posts`— se declara como *source* y es de solo
+# lectura: ningún modelo escribe en él. Deshacer todo lo que hace esta capa es
+# un `DROP SCHEMA analytics_case10 CASCADE`.
+# ==================================================================================================
+
+name: "social_bot_lab"
+version: "1.0.0"
+config-version: 2
+
+# Perfil declarado en profiles.yml. Las credenciales vienen de variables de
+# entorno: no hay ninguna en este repositorio.
+profile: "social_bot_lab"
+
+model-paths: ["models"]
+test-paths: ["tests"]
+macro-paths: ["macros"]
+seed-paths: ["seeds"]
+
+# Artefactos de ejecución: fuera del control de versiones.
+target-path: "target"
+clean-targets:
+  - "target"
+  - "dbt_packages"
+
+models:
+  social_bot_lab:
+    # Todo el proyecto materializa en su propio esquema, nunca en `public`.
+    +schema: "case10"
+    staging:
+      # Las vistas no copian datos: la capa de limpieza no duplica el almacén
+      # del caso, sólo lo reinterpreta.
+      +materialized: view
+    marts:
+      # Los marts sí se materializan: son el producto que consume una
+      # herramienta de BI, y una tabla responde sin recalcular las vistas.
+      +materialized: table
+
+# Las pruebas que fallan paran la ejecución: una tabla derivada que incumple su
+# contrato no debe quedar publicada.
+tests:
+  social_bot_lab:
+    +severity: error
+    +store_failures: true
+    +schema: "case10_fallos"

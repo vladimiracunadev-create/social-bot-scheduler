@@ -233,6 +233,7 @@ pruebas y limitaciones declaradas en
 | 📊 **Business Intelligence** | [docs/POWER_BI_INTEGRATION.md](docs/POWER_BI_INTEGRATION.md) — exportación de solo lectura a Power BI (casos 09, 13 y 16) |
 | 🧩 **Integraciones transversales** | [docs/INTEGRATIONS_MATRIX.md](docs/INTEGRATIONS_MATRIX.md) — matriz caso ↔ herramienta analítica y su estado |
 | 📈 **Analítica interactiva** | [docs/STREAMLIT_INTEGRATION.md](docs/STREAMLIT_INTEGRATION.md) — Streamlit + Polars sobre el caso 04 (SQLite) y el caso 12 (calidad de la recuperacion RAG) |
+| 🧪 **Calidad de datos** | [docs/DBT_INTEGRATION.md](docs/DBT_INTEGRATION.md) — dbt sobre el PostgreSQL del caso 10: modelos versionados y pruebas que fallan el despliegue |
 | 🛣️ **Progreso** | [ROADMAP.md](ROADMAP.md) |
 | 🌐 **Sitio publicado** | [vladimiracunadev-create.github.io/social-bot-scheduler](https://vladimiracunadev-create.github.io/social-bot-scheduler/) |
 

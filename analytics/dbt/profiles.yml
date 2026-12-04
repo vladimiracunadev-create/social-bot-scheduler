@@ -1,0 +1,36 @@
+# ==================================================================================================
+# Perfil de conexión de dbt.
+#
+# NO contiene ninguna credencial: todos los valores salen de variables de
+# entorno, con valores por defecto que sólo sirven para el laboratorio local.
+# Es el mismo criterio que el resto del repositorio.
+#
+# Cómo se alcanza PostgreSQL del caso 10
+# --------------------------------------
+# El servicio `db-postgres-10` NO publica su puerto en el anfitrión, y
+# publicarlo cambiaría la superficie de red del caso. Por eso dbt se ejecuta
+# dentro de un contenedor **temporal** unido a la red del proyecto, donde el
+# host `db-postgres-10` resuelve. El contenedor se borra al terminar
+# (`docker run --rm`): esta capa no añade ningún servicio permanente.
+#
+# Si algún día se ejecuta dbt desde el anfitrión con el puerto publicado, basta
+# con exportar DBT_PG_HOST=localhost y DBT_PG_PORT=<puerto>.
+# ==================================================================================================
+
+social_bot_lab:
+  target: case10
+  outputs:
+    case10:
+      type: postgres
+      host: "{{ env_var('DBT_PG_HOST', 'db-postgres-10') }}"
+      port: "{{ env_var('DBT_PG_PORT', '5432') | int }}"
+      user: "{{ env_var('DBT_PG_USER', 'postgres') }}"
+      password: "{{ env_var('DBT_PG_PASSWORD', 'change-me-case10-local') }}"
+      dbname: "{{ env_var('DBT_PG_DBNAME', 'social_bot') }}"
+      # Esquema de destino. `public` queda intacto: es la fuente.
+      schema: "analytics"
+      threads: 2
+      # Una consulta que se desboca aborta en lugar de bloquear el motor del
+      # caso, que tiene 256 MB de límite de memoria.
+      keepalives_idle: 0
+      connect_timeout: 15

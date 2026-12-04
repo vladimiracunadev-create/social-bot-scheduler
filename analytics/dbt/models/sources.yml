@@ -1,0 +1,51 @@
+version: 2
+
+# ==================================================================================================
+# Fuentes: lo que dbt LEE del caso y nunca modifica.
+#
+# Declarar la tabla del caso como `source` (y no como un modelo) es lo que
+# garantiza que ningún `dbt run` pueda escribir sobre ella: dbt materializa
+# modelos, y una fuente no es un modelo.
+#
+# Las pruebas declaradas aquí se ejecutan **sobre los datos del caso tal como
+# están**, antes de transformarlos. Son el primer punto donde un problema de
+# integración se hace visible: si el emisor empieza a mandar identificadores
+# repetidos o canales vacíos, `dbt test` falla señalando el origen y no una
+# tabla derivada tres pasos más abajo.
+# ==================================================================================================
+
+sources:
+  - name: case10
+    description: >
+      Persistencia del caso 10: el receptor Ktor escribe aquí cada publicación
+      que le llega desde n8n. Esquema `public` de la base `social_bot`.
+    schema: public
+    tables:
+      - name: social_posts
+        description: Una fila por publicación recibida por el receptor Ktor.
+        # Si la tabla lleva más de un día sin filas nuevas, el caso dejó de
+        # recibir tráfico. No es un error de datos, pero sí algo que conviene
+        # ver antes de analizar: avisa, no rompe.
+        freshness:
+          warn_after: { count: 24, period: hour }
+        loaded_at_field: created_at
+        columns:
+          - name: id
+            description: Identificador emitido por el bot de origen.
+            data_tests:
+              - unique
+              - not_null
+          - name: text
+            description: Cuerpo de la publicación.
+            data_tests:
+              - not_null
+          - name: channel
+            description: Canal lógico de destino.
+            data_tests:
+              - not_null
+          - name: scheduled_at
+            description: Publicación programada declarada por el emisor, si la hubo.
+          - name: created_at
+            description: Momento en que el receptor la persistió.
+            data_tests:
+              - not_null

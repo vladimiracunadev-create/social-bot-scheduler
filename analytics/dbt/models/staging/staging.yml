@@ -1,0 +1,38 @@
+version: 2
+
+models:
+  - name: stg_case10_posts
+    description: >
+      Lectura limpia y tipada de `public.social_posts` del caso 10: canal
+      normalizado, fecha programada convertida de forma tolerante y dos
+      columnas derivadas (`created_date`, `is_scheduled`) que los marts no
+      tienen que recalcular.
+    columns:
+      - name: id
+        description: Identificador de la publicación.
+        data_tests:
+          - unique
+          - not_null
+      - name: channel
+        description: >
+          Canal normalizado a minúsculas y sin espacios sobrantes. El valor
+          `(sin canal)` agrupa las publicaciones cuyo canal llegó vacío.
+        data_tests:
+          - not_null
+      - name: created_at
+        description: Momento en que el receptor persistió la publicación.
+        data_tests:
+          - not_null
+      - name: created_date
+        description: Día de `created_at` en UTC, para agrupar sin ambigüedad de zona.
+        data_tests:
+          - not_null
+      - name: text_length
+        description: >
+          Longitud del cuerpo en caracteres. Que sea mayor que cero lo
+          comprueba la prueba singular `assert_no_empty_text`, escrita a mano
+          para no depender de ningún paquete externo de dbt.
+      - name: is_scheduled
+        description: Verdadero si el emisor declaró una fecha de publicación.
+        data_tests:
+          - not_null

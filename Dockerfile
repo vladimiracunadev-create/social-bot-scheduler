@@ -22,6 +22,21 @@ FROM python:3.13-slim-trixie
 
 WORKDIR /app
 
+# Security patch of the base OS layer.
+#
+# python:3.13-slim-trixie ships libzstd1 1.5.7+dfsg-1, affected by
+# CVE-2026-124851 (HIGH): Zstandard information disclosure through
+# uninitialised memory. Debian already publishes the fixed
+# 1.5.7+dfsg-1+deb13u1, but the base image has not rebuilt against it yet, so
+# the Trivy container scan fails on a vulnerability that HAS a fix available.
+#
+# `apt-get upgrade` is deliberately NOT used: it would silently pull whatever
+# else changed upstream and make the image non-reproducible. Only the affected
+# package is upgraded, and the comment records why.
+RUN apt-get update && \
+    apt-get install -y --no-install-recommends libzstd1 && \
+    rm -rf /var/lib/apt/lists/*
+
 # Upgrade system-level core packages to resolve vulnerabilities in the base image
 RUN python -m pip install --upgrade --no-cache-dir pip setuptools wheel
 

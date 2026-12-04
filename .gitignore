@@ -75,3 +75,9 @@ site/
 # La muestra sintetica (analytics/powerbi/samples/) si se versiona.
 analytics/powerbi/exports/
 analytics/streamlit/exports/
+
+# Artefactos de ejecucion de dbt (analytics/dbt): manifiestos compilados,
+# logs y resultados de cada corrida. Se regeneran en cada `dbt build`.
+analytics/dbt/target/
+analytics/dbt/logs/
+analytics/dbt/dbt_packages/

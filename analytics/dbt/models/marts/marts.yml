@@ -1,0 +1,68 @@
+version: 2
+
+models:
+  - name: dim_channel
+    description: >
+      Una fila por canal, con su volumen, su ventana temporal y la regla de
+      "canal activo" escrita una sola vez para todo el laboratorio.
+    columns:
+      - name: channel
+        description: Canal normalizado; clave de la dimensión.
+        data_tests:
+          - unique
+          - not_null
+      - name: channel_label
+        description: Etiqueta de presentación para informes.
+        data_tests:
+          - not_null
+      - name: posts_totales
+        description: Publicaciones recibidas por el canal.
+        data_tests:
+          - not_null
+      - name: porcentaje_programados
+        description: Proporción de publicaciones con fecha programada.
+      - name: esta_activo
+        description: Verdadero si el canal recibió algo en los últimos 7 días.
+        data_tests:
+          - not_null
+          - accepted_values:
+              values: [true, false]
+              quote: false
+
+  - name: fct_posts_daily
+    description: >
+      Hecho diario por canal, con el calendario relleno: un día sin
+      publicaciones aparece con cero en vez de desaparecer de la serie.
+    data_tests:
+      # El grano del hecho es (día, canal). Si esta prueba falla, la rejilla
+      # duplicó filas y cualquier suma estaría inflada.
+      - unique:
+          column_name: "created_date::text || '|' || channel"
+    columns:
+      - name: created_date
+        description: Día del calendario en UTC.
+        data_tests:
+          - not_null
+      - name: channel
+        description: Canal al que pertenece la fila.
+        data_tests:
+          - not_null
+          # La integridad referencial con la dimensión: un canal del hecho que
+          # no exista en dim_channel delataría un fallo de la transformación.
+          - relationships:
+              to: ref('dim_channel')
+              field: channel
+      - name: posts
+        description: Publicaciones recibidas ese día en ese canal.
+        data_tests:
+          - not_null
+      - name: posts_programados
+        description: De ellas, cuántas traían fecha programada.
+        data_tests:
+          - not_null
+      - name: posts_repetidos
+        description: >
+          Publicaciones que repiten un cuerpo ya visto ese día en ese canal.
+          Señal de un emisor que reintenta generando un identificador nuevo.
+        data_tests:
+          - not_null
