@@ -24,6 +24,7 @@ Laboratorio de integración industrial **multi-lenguaje** y **multi-servicio**. 
 - [🏗️ Arquitectura y Patrones](#️-arquitectura-y-patrones)
 - [⚙️ Comandos Útiles](#️-comandos-útiles)
 - [📊 Business Intelligence con Power BI](#-business-intelligence-con-power-bi-opcional)
+- [🔎 BI de autoservicio con Metabase](#-bi-de-autoservicio-con-metabase-opcional)
 - [📚 Documentación Relacionada](#-documentación-relacionada)
 
 ---
@@ -217,6 +218,53 @@ python -m analytics.powerbi.cli export --case 09 --out analytics/powerbi/exports
 Paso a paso con capturas de Power BI Desktop, modelo de datos, medidas DAX,
 pruebas y limitaciones declaradas en
 [docs/POWER_BI_INTEGRATION.md](docs/POWER_BI_INTEGRATION.md).
+
+---
+
+## 🔎 BI de autoservicio con Metabase (opcional)
+
+Donde Power BI exporta a CSV y se abre en el escritorio, **Metabase** consulta
+el **motor vivo**: quien no programa abre el navegador, elige una tabla y
+construye su propia pregunta sin esperar a nadie. Es la pregunta que nadie
+previó, no otro informe.
+
+El módulo [`analytics/metabase/`](analytics/metabase/) conecta los casos **01**
+(MySQL 8) y **02** (MariaDB 10.11) a una única instancia de Metabase, y publica
+por API una conexión, una colección y un **panel con cinco preguntas** por
+caso: salud de la integración, volumen por canal, actividad diaria,
+programaciones pendientes y reintentos del emisor.
+
+```powershell
+python -m analytics.metabase.cli up --caso 01
+python -m analytics.metabase.cli provision --caso 01
+python -m analytics.metabase.cli verify --caso 01
+```
+
+![Panel del caso 01 en Metabase](docs/images/metabase/08-caso01-panel.jpg)
+
+- **No cambia ningún caso**: ni el emisor, ni el receptor, ni el workflow de
+  n8n, ni el esquema, ni los puertos. Sólo añade un usuario de base de datos.
+- **La conexión sólo puede leer**: Metabase usa `metabase_ro_NN`, con `SELECT`
+  sobre la base del caso y nada más —nunca `*.*`, nunca las credenciales de
+  administrador del motor.
+- **Y está comprobado, no prometido**: `verify` intenta una escritura real y el
+  servidor la rechaza con `ERROR 1142`. Retirarlo todo es un `DROP USER`.
+- **No entra en el perfil `full`**: vive en un overlay aparte
+  (`analytics/metabase/compose.metabase.yml`) que hay que pedir con `-f`.
+- **Un contenedor para los dos casos**: una herramienta puede servir a varios
+  casos sin replicar su infraestructura.
+- **Las preguntas están versionadas**: viven en `queries.py`, se revisan en un
+  *pull request* y se vuelven a publicar con una orden. Lo creado a mano en la
+  interfaz sigue siendo tuyo y no se toca.
+
+El caso 02 está ahí por una razón concreta: Metabase **no tiene conector de
+MariaDB** y usa el de MySQL. Esta integración comprueba que basta y documenta
+dónde divergen los dos motores (autenticación, opciones JDBC y el hash que
+MariaDB filtra en `SHOW GRANTS`).
+
+Arquitectura, seguridad, las cinco preguntas explicadas, la comparación con las
+demás capas, las pruebas y las limitaciones declaradas en
+[docs/METABASE_INTEGRATION.md](docs/METABASE_INTEGRATION.md).
 
 ---
 
