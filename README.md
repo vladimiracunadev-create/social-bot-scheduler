@@ -24,7 +24,7 @@ Laboratorio de integración industrial **multi-lenguaje** y **multi-servicio**. 
 - [🏗️ Arquitectura y Patrones](#️-arquitectura-y-patrones)
 - [⚙️ Comandos Útiles](#️-comandos-útiles)
 - [📊 Business Intelligence con Power BI](#-business-intelligence-con-power-bi-opcional)
-- [🔎 BI de autoservicio con Metabase](#-bi-de-autoservicio-con-metabase-opcional)
+- [🔎 Consultas y paneles sobre la base del caso con Metabase](#-consultas-y-paneles-sobre-la-base-del-caso-con-metabase-opcional)
 - [📚 Documentación Relacionada](#-documentación-relacionada)
 
 ---
@@ -221,7 +221,7 @@ pruebas y limitaciones declaradas en
 
 ---
 
-## 🔎 BI de autoservicio con Metabase (opcional)
+## 🔎 Consultas y paneles sobre la base del caso con Metabase (opcional)
 
 Donde Power BI exporta a CSV y se abre en el escritorio, **Metabase** consulta
 el **motor vivo**: quien no programa abre el navegador, elige una tabla y
@@ -282,7 +282,7 @@ demás capas, las pruebas y las limitaciones declaradas en
 | 🧩 **Integraciones transversales** | [docs/INTEGRATIONS_MATRIX.md](docs/INTEGRATIONS_MATRIX.md) — matriz caso ↔ herramienta analítica y su estado |
 | 📈 **Analítica interactiva** | [docs/STREAMLIT_INTEGRATION.md](docs/STREAMLIT_INTEGRATION.md) — Streamlit + Polars sobre el caso 04 (SQLite) y el caso 12 (calidad de la recuperacion RAG) |
 | 🧪 **Calidad de datos** | [docs/DBT_INTEGRATION.md](docs/DBT_INTEGRATION.md) — dbt sobre el PostgreSQL del caso 10: modelos versionados y pruebas que fallan el despliegue |
-| 📊 **BI de autoservicio** | [docs/METABASE_INTEGRATION.md](docs/METABASE_INTEGRATION.md) — Metabase sobre MySQL (caso 01) y MariaDB (caso 02), con conexion de solo lectura |
+| 🔎 **Consultas en vivo** | [docs/METABASE_INTEGRATION.md](docs/METABASE_INTEGRATION.md) — Metabase sobre MySQL (caso 01) y MariaDB (caso 02), con conexion de solo lectura |
 | 🛣️ **Progreso** | [ROADMAP.md](ROADMAP.md) |
 | 🌐 **Sitio publicado** | [vladimiracunadev-create.github.io/social-bot-scheduler](https://vladimiracunadev-create.github.io/social-bot-scheduler/) |
 
