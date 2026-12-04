@@ -100,12 +100,20 @@ def test_el_contrato_no_declara_columnas_prohibidas():
 
 def test_build_source_devuelve_el_adaptador_del_caso():
     assert isinstance(build_source("04"), Case04SQLiteSource)
-    assert set(SOURCES) == {"04"}
+    assert set(SOURCES) == {"04", "12"}
 
 
 def test_build_source_explica_un_caso_no_soportado():
     with pytest.raises(KeyError, match="soportados"):
         build_source("07")
+
+
+def test_los_casos_soportados_coinciden_con_los_adaptadores():
+    """Si se declara un caso sin adaptador, la CLI fallaria al exportarlo."""
+    from analytics.streamlit import SUPPORTED_CASES
+    from analytics.streamlit.contracts import RAW_DATASETS
+
+    assert set(SUPPORTED_CASES) == set(SOURCES) == set(RAW_DATASETS)
 
 
 def test_la_lectura_abre_sqlite_en_modo_solo_lectura():

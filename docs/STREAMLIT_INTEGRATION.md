@@ -1,11 +1,14 @@
 # 📈 Integración con Streamlit y Polars
 
-> **Caso cubierto en este documento:** **04 — Node.js → n8n → FastAPI + SQLite**.
-> La capa está diseñada para cubrir también el caso **12** (RAG sobre pgvector),
-> cuyo adaptador se añadirá en su propia iteración.
+> **Casos cubiertos:** **04 — Node.js → n8n → FastAPI + SQLite** y
+> **12 — Python → n8n → FastAPI RAG + pgvector**.
 >
 > **Qué es:** una aplicación analítica que se abre, se mira y se cierra, sin
-> servidor de BI, sin contenedor adicional y sin tocar el caso.
+> servidor de BI, sin contenedor adicional y sin tocar los casos.
+>
+> Los dos casos comparten herramienta pero **no problema**: el 04 analiza
+> publicaciones; el 12 analiza la **calidad de una recuperación vectorial**,
+> que es algo que ninguna herramienta de BI de esta matriz calcula.
 
 ---
 
@@ -316,6 +319,90 @@ deja ver, y que se detecta leyendo los datos, no los logs.
 
 ---
 
+## 8.bis Caso 12 — analítica de recuperación sin evaluaciones etiquetadas
+
+### El problema
+
+La forma habitual de evaluar un RAG es tener un conjunto de consultas con sus
+respuestas correctas y medir *recall@k* o *MRR*. Este laboratorio **no tiene
+nada de eso**, y fingir que lo tiene sería el peor resultado posible: cifras con
+nombre de métrica estándar calculadas sobre datos que no la soportan.
+
+Lo que sí se puede medir sin una sola etiqueta es la **estructura del corpus y
+de sus vectores**, que es donde aparecen los problemas de un RAG antes de que
+nadie escriba una consulta.
+
+### Qué se exporta, y por qué no el vector
+
+El caso 12 guarda un `vector(256)` junto a cada documento. Ese vector **no se
+exporta**: en texto ocupa unos 2 000 caracteres —la redacción lo truncaría a 500
+dejándolo inservible— y sacarlo entero convertiría una exportación analítica en
+un volcado del índice. Lo que se exporta son los **resultados de consultarlo**,
+calculados por pgvector, que es quien sabe hacerlo:
+
+| Dataset | Grano | Qué permite |
+| :--- | :--- | :--- |
+| `case12_posts` | un documento indexado | Contexto: qué hay en el corpus. |
+| `case12_neighbors` | un vecino de un documento, con su rango | Redundancia, aislamiento y separabilidad. |
+| `case12_embedding_stats` | la forma del vector de un documento | Colisiones del *hashing* y documentos dominados por una palabra. |
+
+La consulta de vecinos usa `CROSS JOIN LATERAL ... LIMIT 5`, que acota el
+trabajo a los cinco más próximos por documento. Sin ese `LATERAL`, un corpus de
+50 000 documentos generaría 2 500 millones de pares.
+
+### Los cuatro indicadores
+
+**1. Redundancia** — pares de documentos cuya similitud coseno supera 0,95.
+*Por qué importa:* si la recuperación devuelve cinco variantes de lo mismo, el
+contexto que llega al modelo tiene una sola idea repetida cinco veces. Cada par
+se cuenta **una sola vez**: sin esa normalización, A↔B saldría doble.
+
+**2. Aislamiento** — documentos cuyo vecino *más* próximo está por debajo de
+0,30. *Por qué importa:* una recuperación no los devolverá nunca salvo que la
+consulta los nombre casi literalmente.
+
+**3. Separabilidad** — `similitud(1º) − similitud(2º)` por documento. *Por qué
+importa:* un margen nulo significa que el orden entre los dos primeros
+resultados lo decide el desempate del motor, no la similitud, de modo que dos
+ejecuciones pueden devolverlos en orden distinto sin que nada haya cambiado.
+
+**4. Forma del vector** — dimensiones ocupadas, componente mayor y norma. *Por
+qué importa:* el caso 12 usa un *embedding* por hashing (cada palabra suma 1 en
+`md5(palabra) mod 256`), así que un `max_component` alto significa que una sola
+palabra domina el documento.
+
+> **Honestidad sobre `colisiones_estimadas`.** `tokens − non_zero_dims` es una
+> **cota superior** del número de colisiones del hash: también crece cuando el
+> texto repite palabras, y el dato exportado no permite separar ambos efectos.
+> Por eso se llama estimación y no medida. Decirlo es parte del indicador.
+
+### Lo que encontró en la ejecución real
+
+Con 12 documentos indexados a propósito para tener algo que mirar:
+
+![Página de analítica de recuperación del caso 12](images/streamlit/04-caso12-recuperacion.png)
+
+| Hallazgo | Dato | Lectura |
+| :--- | :--- | :--- |
+| `doc-09` y `doc-10` tienen similitud **1,0** | `"incidencia"` y `"incidencia incidencia incidencia incidencia"` | Un vector normalizado hace **idénticos** un texto y su repetición. Para el RAG son el mismo documento, y ocupan dos huecos de los cinco que devuelve. |
+| El trío de marketing, por encima de 0,95 | `doc-01`, `doc-02`, `doc-03` | Tres redacciones de la misma frase: redundancia real del corpus. |
+| `doc-12` aislado con 0,086 | su vecino más próximo | Ninguna consulta lo alcanzará si no lo nombra. |
+| `doc-05` y `doc-12` con margen **0** | 1º y 2º empatados | El orden de sus resultados no significa nada. |
+| `doc-10`: 4 palabras, **1** dimensión | `colisiones_estimadas = 3` | Aquí la causa es la repetición, no una colisión del hash: justo lo que advierte la nota anterior. |
+| Cobertura dimensional media: **3,0 %** | 7,8 de 256 dimensiones | El *embedding* por hashing deja el 97 % del espacio sin usar. |
+
+Ninguna de estas seis lecturas necesita una etiqueta, y las seis son
+accionables. Eso es lo que esta capa aporta sobre el caso 12.
+
+### La portada
+
+La aplicación es multipágina: una portada con el estado de cada exportación y
+una página por caso.
+
+![Portada con el estado de las exportaciones](images/streamlit/05-portada-exportaciones.png)
+
+---
+
 ## 9. Seguridad
 
 | Riesgo | Control |
@@ -386,8 +473,9 @@ categoría de herramienta.
 | Indicadores (20 pruebas) | `tests/streamlit/test_metrics.py` | 🟢 Real |
 | Adaptador, contratos y CLI (23 pruebas) | `tests/streamlit/test_source_and_cli.py` | 🟢 Real |
 | Capa común (28 pruebas) | `tests/common/test_common_layer.py` | 🟢 Real |
+| Indicadores de recuperación (22 pruebas) | `tests/streamlit/test_metrics_rag.py` | 🟢 Real |
 | Lectura del motor del caso 04 levantado | ver §12.1 | 🟢 Real |
-| Caso 12 (RAG/pgvector) | — | ⚪ Pendiente (iteración propia) |
+| Lectura de pgvector del caso 12 levantado | ver §12.1 | 🟢 Real |
 
 Las pruebas no tocan Docker ni SQLite: el ejecutor de comandos está sustituido
 por un doble, de modo que la suite corre en CI en segundos.
@@ -407,6 +495,12 @@ Procedimiento ejecutado el 2026-12-04 sobre Windows 11 y Docker 29.10.1:
 
 ![Exportación real, validación y pruebas](images/streamlit/03-cli-exportacion-y-pruebas.png)
 
+Para el caso 12, el mismo procedimiento con `docker-compose --profile case12 up -d`,
+12 documentos indexados por `POST /webhook` y tres datasets exportados desde
+pgvector (12 + 60 + 12 filas):
+
+![Exportación real del caso 12](images/streamlit/06-caso12-cli.png)
+
 ### 12.2 Consumo medido
 
 | Momento | Contenedores activos | RAM (suma de activos) | Disco del proyecto |
@@ -423,8 +517,8 @@ laboratorio apagado.
 
 ## 13. Limitaciones
 
-1. **Un solo caso de momento.** El adaptador del caso 12 está diseñado pero no
-   implementado; `SUPPORTED_CASES` sólo declara el `04`.
+1. **Dos casos.** `SUPPORTED_CASES` declara `04` y `12`. Añadir otro exige un
+   contrato y un adaptador nuevos, no cambiar los existentes.
 2. **Lectura por `docker exec`.** Requiere Docker en el anfitrión y el caso
    levantado. Sin eso, queda `--sample`.
 3. **Sin actualización en vivo.** La aplicación lee una exportación; para ver
@@ -434,6 +528,12 @@ laboratorio apagado.
    si lo que se quiere es leer las publicaciones completas.
 5. **Sin autenticación.** Streamlit en `localhost` y sin usuarios. No es una
    herramienta para publicar.
+6. **El caso 12 no mide `recall` ni `MRR`.** No puede: no hay evaluaciones
+   etiquetadas. Mide la estructura del corpus, que es lo que los datos
+   soportan. Cualquier cifra con nombre de métrica estándar sería inventada.
+7. **`colisiones_estimadas` es una cota superior**, no una medida (§8.bis).
+8. **Los vecinos se exportan hasta el rango 5.** Analizar más allá exige
+   cambiar `TOP_K` en el adaptador y volver a exportar.
 
 ---
 

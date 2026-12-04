@@ -56,9 +56,98 @@ CASE04_POSTS = DatasetContract(
     ),
 )
 
+# ---------------------------------------------------------------------------
+# Caso 12 — receptor RAG con pgvector
+# ---------------------------------------------------------------------------
+# Tabla de origen (cases/12-python-to-rag/dest/main.py):
+#
+#     CREATE TABLE IF NOT EXISTS social_posts (
+#         id TEXT PRIMARY KEY,
+#         text TEXT NOT NULL,
+#         channel TEXT NOT NULL DEFAULT 'default',
+#         scheduled_at TEXT,
+#         created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+#         embedding vector(256)
+#     )
+#
+# La columna `embedding` NO se exporta. Un vector de 256 componentes ocupa unos
+# 2 000 caracteres en texto, lo que la redacción truncaría a 500 dejándolo
+# inservible, y sacarlo entero convertiría una exportación analítica en un
+# volcado del índice. Lo que se exporta son los **resultados** de consultar ese
+# vector: vecinos más próximos y estadísticos del propio vector, calculados por
+# pgvector, que es quien sabe hacerlo bien.
+
+CASE12_POSTS = DatasetContract(
+    name="case12_posts",
+    case_id="12",
+    engine="pgvector",
+    grain="un documento indexado en el almacén vectorial",
+    description=(
+        "Documentos que el receptor RAG del caso 12 indexó en pgvector, sin "
+        "su vector."
+    ),
+    columns=(
+        Column("id", "text", "Identificador del documento (clave primaria)."),
+        Column("channel", "text", "Canal lógico del documento."),
+        Column("scheduled_at", "timestamp", "Publicación programada, si la hubo."),
+        Column("created_at", "timestamp", "Momento de la indexación."),
+        Column("text", "text", "Cuerpo indexado, truncado para analítica."),
+    ),
+)
+
+CASE12_NEIGHBORS = DatasetContract(
+    name="case12_neighbors",
+    case_id="12",
+    engine="pgvector",
+    grain="un vecino próximo de un documento, en su posición del ranking",
+    description=(
+        "Los cinco documentos más próximos a cada documento por distancia "
+        "coseno, calculados por pgvector."
+    ),
+    columns=(
+        Column("post_id", "text", "Documento desde el que se busca."),
+        Column("neighbor_id", "text", "Documento recuperado."),
+        Column("rank", "integer", "Posición en el ranking, 1 = más próximo."),
+        Column(
+            "cosine_similarity",
+            "decimal",
+            "Similitud coseno (1 - distancia); 1,0 es idéntico.",
+        ),
+    ),
+)
+
+CASE12_EMBEDDING_STATS = DatasetContract(
+    name="case12_embedding_stats",
+    case_id="12",
+    engine="pgvector",
+    grain="un documento con los estadísticos de su vector",
+    description=(
+        "Forma del vector de cada documento: cuántas dimensiones usa, cuánto "
+        "pesa su componente mayor y su norma."
+    ),
+    columns=(
+        Column("post_id", "text", "Documento al que pertenece el vector."),
+        Column("tokens", "integer", "Palabras del cuerpo, separadas por espacios."),
+        Column(
+            "non_zero_dims",
+            "integer",
+            "Dimensiones distintas de cero de las 256 disponibles.",
+        ),
+        Column(
+            "max_component",
+            "decimal",
+            "Mayor componente del vector normalizado; alto = una palabra domina.",
+        ),
+        Column(
+            "l2_norm", "decimal", "Norma euclídea; debe valer 1,0 si está normalizado."
+        ),
+    ),
+)
+
 # Datasets crudos por caso, en orden de exportación.
 RAW_DATASETS: dict[str, tuple[DatasetContract, ...]] = {
     "04": (CASE04_POSTS,),
+    "12": (CASE12_POSTS, CASE12_NEIGHBORS, CASE12_EMBEDDING_STATS),
 }
 
 # Todos los datasets de esta capa indexados por nombre.

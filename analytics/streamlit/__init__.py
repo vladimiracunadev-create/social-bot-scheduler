@@ -54,6 +54,6 @@ from __future__ import annotations
 CONTRACT_VERSION = "1.0.0"
 
 # Casos con adaptador en esta capa.
-SUPPORTED_CASES: tuple[str, ...] = ("04",)
+SUPPORTED_CASES: tuple[str, ...] = ("04", "12")
 
 __all__ = ["CONTRACT_VERSION", "SUPPORTED_CASES"]

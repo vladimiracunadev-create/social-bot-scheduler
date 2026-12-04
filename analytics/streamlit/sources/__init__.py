@@ -10,10 +10,12 @@ from __future__ import annotations
 
 from analytics.common import CaseSource
 from analytics.streamlit.sources.case04 import Case04SQLiteSource
+from analytics.streamlit.sources.case12 import Case12PgvectorSource
 
 # Clase de adaptador por identificador de caso soportado.
 SOURCES: dict[str, type[CaseSource]] = {
     "04": Case04SQLiteSource,
+    "12": Case12PgvectorSource,
 }
 
 
@@ -30,4 +32,9 @@ def build_source(case_id: str) -> CaseSource:
     return factory()
 
 
-__all__ = ["SOURCES", "Case04SQLiteSource", "build_source"]
+__all__ = [
+    "SOURCES",
+    "Case04SQLiteSource",
+    "Case12PgvectorSource",
+    "build_source",
+]

@@ -232,7 +232,7 @@ Leyenda de verificación, igual que en la documentación de Power BI:
 | — | Guardia de recursos Docker | ✅ Completo | 🟢 Real |
 | — | `analytics/common` | ✅ Completo | 🟢 Real |
 | **04** | **Streamlit + Polars** | **✅ Completo** | 🟢 Real (ver [STREAMLIT_INTEGRATION.md](STREAMLIT_INTEGRATION.md)) |
-| 12 | Streamlit + Polars | 🚧 Pendiente | — |
+| **12** | **Streamlit + Polars** | **✅ Completo** | 🟢 Real (ver [STREAMLIT_INTEGRATION.md](STREAMLIT_INTEGRATION.md)) |
 | 01, 02, 10 | Metabase | 🚧 Pendiente | — |
 | 03 | Apache Superset | 🚧 Pendiente | — |
 | 10 | dbt | 🚧 Pendiente | — |
