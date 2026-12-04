@@ -92,7 +92,9 @@ services:
 
   # Case 01: destino PHP
   dest-php:
-    image: php:8.4-apache
+    # Imagen propia: php:8.4-apache no trae pdo_mysql y el receptor no podia
+    # persistir ("could not find driver"). Mismo patron que el caso 06.
+    build: ./cases/01-python-to-php/dest
     container_name: social-bot-dest-php
     profiles: ["case01", "full"]
     deploy:

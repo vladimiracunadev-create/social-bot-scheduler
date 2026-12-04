@@ -47,10 +47,11 @@ runtimes:
     from: "8.2-apache"
     to: "8.4-apache"
     reason: fin-de-soporte
-    applied_in: "`docker-compose.yml` (image del servicio)"
+    applied_in: "`cases/01-python-to-php/dest/Dockerfile` (FROM de la imagen)"
     detail: >-
       El soporte activo de PHP 8.2 termino el 2024-12-31 y su EOL es el 2026-12-31. PHP 8.4 recibe
-      parches hasta 2028-12-31.
+      parches hasta 2028-12-31. Desde la correccion de pdo_mysql, la version se fija en el
+      Dockerfile propio del receptor y ya no en el `image:` del compose.
 
 # --- Dependencias ------------------------------------------------------------------
 dependencies:

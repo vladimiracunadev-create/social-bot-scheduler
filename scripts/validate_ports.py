@@ -28,10 +28,17 @@ ROOT = Path(__file__).resolve().parent.parent
 CASES_DIR = ROOT / "cases"
 COMPOSE = ROOT / "docker-compose.yml"
 
+# Overlays opcionales de las capas analiticas. Son ficheros compose aparte, que
+# se activan con `-f` y NUNCA entran en el perfil `full`, pero publican puertos
+# en el mismo anfitrion: si no se miraran aqui, una colision con un caso o con
+# la infraestructura no se detectaria hasta levantar los servicios.
+ANALYTICS_OVERLAYS = sorted(ROOT.glob("analytics/*/compose.*.yml"))
+
 PORT_BASE = 8080
 
 RESERVED_INFRA = {
     3000: "grafana",
+    3001: "metabase",
     5678: "n8n",
     8080: "master-dashboard",
     9090: "prometheus",
@@ -68,10 +75,31 @@ def load_manifests() -> list[dict]:
 
 
 def collect_compose_ports() -> list[tuple[int, str]]:
+    """Puertos host publicados por el compose principal."""
     text = COMPOSE.read_text(encoding="utf-8")
     out = []
     for m in COMPOSE_PORT_RE.finditer(text):
         out.append((int(m.group(1)), m.group(2) or "tcp"))
+    return out
+
+
+def collect_overlay_ports() -> list[tuple[int, str, str]]:
+    """Puertos host publicados por los overlays opcionales de analitica.
+
+    Devuelve tripletas (puerto, protocolo, fichero) para que un error pueda
+    decir en que overlay esta la colision.
+    """
+    out = []
+    for overlay in ANALYTICS_OVERLAYS:
+        text = overlay.read_text(encoding="utf-8")
+        for m in COMPOSE_PORT_RE.finditer(text):
+            out.append(
+                (
+                    int(m.group(1)),
+                    m.group(2) or "tcp",
+                    overlay.relative_to(ROOT).as_posix(),
+                )
+            )
     return out
 
 
@@ -101,7 +129,21 @@ def main() -> int:
             )
         seen[key] = True
 
+    # `published` se calcula ANTES de mirar los overlays: la regla (3) exige
+    # que el puerto de un caso este cableado en docker-compose.yml, y un
+    # overlay opcional no puede hacer las veces de ese cableado.
     published = {p for p, _ in seen}
+
+    # (2.bis) Los overlays de analitica tampoco pueden chocar, ni entre si ni
+    # con el compose principal: se levantan sobre la misma maquina.
+    for host_port, proto, overlay in collect_overlay_ports():
+        key = (host_port, proto)
+        if key in seen:
+            errors.append(
+                f"[colision] puerto {host_port}/{proto} de {overlay} ya esta "
+                "publicado por otro servicio"
+            )
+        seen[key] = True
 
     # (3) Cada caso implementado publica su puerto de fórmula.
     for c in cases:

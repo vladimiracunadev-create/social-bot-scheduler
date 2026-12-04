@@ -76,11 +76,24 @@ func main() {
 	dbUser := os.Getenv("DB_USER")
 	dbPass := os.Getenv("DB_PASS")
 
-	dsn := fmt.Sprintf("%s:%s@tcp(%s:3306)/?charset=utf8mb4&parseTime=True&loc=Local", dbUser, dbPass, dbHost)
-	
+	// Dos DSN a propósito:
+	//
+	//   - `bootstrapDSN` no nombra ninguna base, porque la base todavía puede
+	//     no existir y conectarse a una base inexistente falla.
+	//   - `dsn` sí la nombra, y es el que se usa a partir de ahí.
+	//
+	// Antes había sólo el primero, seguido de un `USE`. Eso no funciona con
+	// `database/sql`: la conexión es un *pool*, el `USE` afecta únicamente a la
+	// conexión concreta que lo ejecutó, y la siguiente consulta sale por otra
+	// conexión sin base seleccionada. El síntoma era un
+	// "Error 1046 (3D000): No database selected" en cada INSERT, con el
+	// receptor devolviendo 200 igualmente: la persistencia no ocurría nunca.
+	bootstrapDSN := fmt.Sprintf("%s:%s@tcp(%s:3306)/?charset=utf8mb4&parseTime=True&loc=Local", dbUser, dbPass, dbHost)
+	dsn := fmt.Sprintf("%s:%s@tcp(%s:3306)/%s?charset=utf8mb4&parseTime=True&loc=Local", dbUser, dbPass, dbHost, dbName)
+
 	// Reintento de conexión (esperar a que MariaDB esté lista)
 	for i := 0; i < 10; i++ {
-		db, err = sql.Open("mysql", dsn)
+		db, err = sql.Open("mysql", bootstrapDSN)
 		if err == nil {
 			err = db.Ping()
 		}
@@ -90,13 +103,36 @@ func main() {
 		log.Printf("Esperando a MariaDB... %v", err)
 		time.Sleep(2 * time.Second)
 	}
-	
+
 	if err != nil {
 		log.Printf("Error conectando a MariaDB: %v. Continuando solo con logs.", err)
+		// Sin base alcanzable no hay persistencia posible: se anula `db` para
+		// que el handler (que comprueba `db != nil`) no lo intente.
+		db = nil
 	} else {
+		// La base se crea con la conexión de arranque...
+		if _, errCrear := db.Exec(fmt.Sprintf("CREATE DATABASE IF NOT EXISTS %s", dbName)); errCrear != nil {
+			log.Printf("Error creando la base %s: %v", dbName, errCrear)
+		}
+		// ...y a partir de aquí se trabaja con una conexión que YA apunta a
+		// ella, de modo que cualquier conexión del pool la tenga seleccionada.
+		_ = db.Close()
+		db, err = sql.Open("mysql", dsn)
+		if err == nil {
+			err = db.Ping()
+		}
+		if err != nil {
+			// Se conserva el comportamiento original del caso: si la base no
+			// se puede alcanzar, el receptor sigue sirviendo y escribiendo en
+			// el log. `db` se anula para que el handler (que ya comprueba
+			// `db != nil`) no intente persistir contra una conexión rota.
+			log.Printf("Error alcanzando %s: %v. Continuando solo con logs.", dbName, err)
+			db = nil
+		}
+	}
+
+	if db != nil {
 		defer db.Close()
-		_, _ = db.Exec(fmt.Sprintf("CREATE DATABASE IF NOT EXISTS %s", dbName))
-		_, _ = db.Exec(fmt.Sprintf("USE %s", dbName))
 		_, err = db.Exec(`CREATE TABLE IF NOT EXISTS social_posts (
 			id VARCHAR(50) PRIMARY KEY,
 			text TEXT NOT NULL,

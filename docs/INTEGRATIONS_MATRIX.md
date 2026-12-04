@@ -233,7 +233,9 @@ Leyenda de verificación, igual que en la documentación de Power BI:
 | — | `analytics/common` | ✅ Completo | 🟢 Real |
 | **04** | **Streamlit + Polars** | **✅ Completo** | 🟢 Real (ver [STREAMLIT_INTEGRATION.md](STREAMLIT_INTEGRATION.md)) |
 | **12** | **Streamlit + Polars** | **✅ Completo** | 🟢 Real (ver [STREAMLIT_INTEGRATION.md](STREAMLIT_INTEGRATION.md)) |
-| 01, 02, 10 | Metabase | 🚧 Pendiente | — |
+| **01** | **Metabase** | **✅ Completo** | 🟢 Real (ver [METABASE_INTEGRATION.md](METABASE_INTEGRATION.md)) |
+| **02** | **Metabase** | **✅ Completo** | 🟢 Real (ver [METABASE_INTEGRATION.md](METABASE_INTEGRATION.md)) |
+| 10 | Metabase | 🚧 Pendiente | — |
 | 03 | Apache Superset | 🚧 Pendiente | — |
 | **10** | **dbt** | **✅ Completo** | 🟢 Real (ver [DBT_INTEGRATION.md](DBT_INTEGRATION.md)) |
 | 06, 17 | Grafana | 🚧 Pendiente | — |
@@ -255,6 +257,7 @@ tiene documentación y datos de ejemplo **no** se declara completa.
 - [POWER_BI_INTEGRATION.md](POWER_BI_INTEGRATION.md) — el patrón de referencia.
 - [STREAMLIT_INTEGRATION.md](STREAMLIT_INTEGRATION.md) — analítica interactiva de los casos 04 y 12.
 - [DBT_INTEGRATION.md](DBT_INTEGRATION.md) — transformación y calidad de datos del caso 10.
+- [METABASE_INTEGRATION.md](METABASE_INTEGRATION.md) — BI de autoservicio sobre los casos 01 y 02.
 - [DOCKER_RESOURCES.md](DOCKER_RESOURCES.md) — consumo y limpieza segura.
 - [CASES_INDEX.md](CASES_INDEX.md) — los 20 casos de la matriz.
 - [LIMITATIONS.md](LIMITATIONS.md) — límites conocidos del laboratorio.

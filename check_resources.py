@@ -12,24 +12,62 @@ def get_cpu_info():
         return 0
 
 
+def _ram_windows():
+    """RAM total y libre en Windows, en bytes.
+
+    Se intentan dos vias, en este orden:
+
+    1. `Get-CimInstance Win32_OperatingSystem` por PowerShell.
+    2. `wmic`, como ultimo recurso para Windows antiguos.
+
+    El orden importa: `wmic` fue marcado obsoleto y Microsoft lo RETIRO de las
+    instalaciones recientes de Windows 11. Cuando no esta, la llamada falla con
+    "no se reconoce como un comando", la funcion devolvia (0, 0) y el informe
+    declaraba LOW_RESOURCES sin haber medido nada: una advertencia que no
+    miraba la maquina. CIM esta disponible en todo Windows con PowerShell.
+    """
+    intentos = (
+        [
+            "powershell",
+            "-NoProfile",
+            "-NonInteractive",
+            "-Command",
+            "$os = Get-CimInstance Win32_OperatingSystem; "
+            'Write-Output "$($os.TotalVisibleMemorySize) $($os.FreePhysicalMemory)"',
+        ],
+        ["wmic", "OS", "get", "FreePhysicalMemory,TotalVisibleMemorySize", "/Value"],
+    )
+    for argv in intentos:
+        try:
+            salida = subprocess.check_output(
+                argv, stderr=subprocess.DEVNULL, timeout=30
+            ).decode(errors="replace")
+        except Exception:
+            continue
+        if argv[0] == "wmic":
+            total = libre = 0
+            for linea in salida.splitlines():
+                linea = linea.strip()
+                if linea.startswith("FreePhysicalMemory="):
+                    libre = int(linea.split("=")[1]) * 1024
+                elif linea.startswith("TotalVisibleMemorySize="):
+                    total = int(linea.split("=")[1]) * 1024
+            if total:
+                return total, libre
+            continue
+        piezas = salida.split()
+        if len(piezas) >= 2 and piezas[0].isdigit() and piezas[1].isdigit():
+            # CIM los devuelve en kibibytes.
+            return int(piezas[0]) * 1024, int(piezas[1]) * 1024
+    raise RuntimeError(
+        "no se pudo leer la memoria del sistema (ni PowerShell/CIM ni wmic)"
+    )
+
+
 def get_ram_info():
     try:
         if platform.system() == "Windows":
-            # TotalVisibleMemorySize and FreePhysicalMemory are BOTH in 'OS'
-            output = subprocess.check_output(
-                "wmic OS get FreePhysicalMemory,TotalVisibleMemorySize /Value",
-                shell=True,
-            ).decode()
-
-            total = 0
-            free = 0
-            for line in output.splitlines():
-                line = line.strip()
-                if line.startswith("FreePhysicalMemory="):
-                    free = int(line.split("=")[1]) * 1024
-                elif line.startswith("TotalVisibleMemorySize="):
-                    total = int(line.split("=")[1]) * 1024
-            return total, free
+            return _ram_windows()
         else:
             with open("/proc/meminfo", "r") as f:
                 lines = f.readlines()

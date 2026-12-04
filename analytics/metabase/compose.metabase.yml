@@ -1,0 +1,80 @@
+# ==================================================================================================
+# Metabase — overlay OPCIONAL de la capa de BI de autoservicio (casos 01, 02 y 10).
+#
+# Por qué un fichero aparte y no un servicio en docker-compose.yml
+# ----------------------------------------------------------------
+# Metabase es una JVM: pesa ~1 GB de RAM mientras está arriba. Meterlo en el
+# compose principal lo haría aparecer en `docker compose config`, en el perfil
+# `full` y en la cuenta de recursos de todo el mundo, incluso de quien nunca lo
+# va a usar. Como overlay, no existe hasta que alguien lo pide con `-f`.
+#
+# Cómo se levanta
+# ---------------
+#   docker-compose --profile case01 \
+#                  -f docker-compose.yml \
+#                  -f analytics/metabase/compose.metabase.yml \
+#                  up -d
+#
+# o, más corto, con el script del módulo:
+#   ./analytics/metabase/metabase.ps1 up -Caso case01
+#
+# Cómo se apaga sin perder nada
+# -----------------------------
+#   ./analytics/metabase/metabase.ps1 down
+#
+# Las preguntas y los paneles guardados viven en el volumen `metabase_data`,
+# que `python hub.py clean` **conserva**: apagar Metabase no borra el trabajo.
+# ==================================================================================================
+
+services:
+  metabase:
+    image: ${METABASE_IMAGE:-metabase/metabase:v0.56.9}
+    container_name: social-bot-metabase
+    # Perfil propio: ni siquiera dentro del overlay se levanta por accidente al
+    # pedir otro perfil. Y deliberadamente NO pertenece a `full`.
+    profiles: ["metabase"]
+    deploy:
+      resources:
+        limits:
+          # La JVM de Metabase necesita holgura; por debajo de 1 GB arranca
+          # pero se queda sin memoria al sincronizar un esquema grande.
+          memory: 1024M
+          cpus: "0.60"
+    environment:
+      # Base de aplicación de Metabase (sus propias preguntas y paneles), en
+      # H2 dentro del volumen. No es la base de ningún caso.
+      - MB_DB_TYPE=h2
+      - MB_DB_FILE=/metabase-data/metabase.db
+      # Telemetría desactivada: este laboratorio no manda datos a terceros.
+      - MB_ANON_TRACKING_ENABLED=false
+      # Sin comprobación de versiones hacia fuera.
+      - MB_CHECK_FOR_UPDATES=false
+      - JAVA_TIMEZONE=UTC
+      # Menos memoria de arranque que el valor por defecto de la imagen.
+      - JAVA_OPTS=-Xmx768m -XX:+UseSerialGC
+    volumes:
+      - metabase_data:/metabase-data
+    ports:
+      # 3001, junto a Grafana (3000) en la banda de infraestructura y fuera de
+      # la banda de casos (8081+). Registrado en docs/PORTS.md y comprobado por
+      # scripts/validate_ports.py, que ahora también lee estos overlays.
+      - "${HOST_BIND_IP:-127.0.0.1}:3001:3000"
+    networks:
+      - bot-network
+    healthcheck:
+      # El endpoint de salud de Metabase tarda en responder porque la JVM y las
+      # migraciones de H2 van primero: de ahí el start_period largo.
+      test:
+        - "CMD-SHELL"
+        - "curl -fsS http://localhost:3000/api/health || exit 1"
+      interval: 15s
+      timeout: 10s
+      retries: 20
+      start_period: 90s
+
+volumes:
+  metabase_data:
+
+networks:
+  bot-network:
+    external: false

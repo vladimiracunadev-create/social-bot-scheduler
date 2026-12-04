@@ -51,7 +51,7 @@ Las rutas de esta tabla las verifica `scripts/validate_security_manifests.py` en
 
 | Caso | Componente | De | A | Motivo | Fichero y mecanismo |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| 01 | dest | `8.2-apache` | `8.4-apache` | `fin-de-soporte` | `docker-compose.yml` (image del servicio) |
+| 01 | dest | `8.2-apache` | `8.4-apache` | `fin-de-soporte` | `cases/01-python-to-php/dest/Dockerfile` (FROM de la imagen) |
 | 05 | origin | `8.2-apache` | `8.4-apache` | `fin-de-soporte` | `docker-compose.yml` (image del servicio) |
 | 06 | dest | `8.2-apache` | `8.4-apache` | `fin-de-soporte` | `cases/06-go-to-symfony/dest/Dockerfile` (FROM de la imagen); `docker-compose.yml` (image del servicio) |
 
