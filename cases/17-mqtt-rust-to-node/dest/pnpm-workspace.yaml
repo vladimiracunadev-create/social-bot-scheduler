@@ -26,3 +26,8 @@ overrides:
   proxy-addr: '>=2.0.8'
   # path-to-regexp < 0.1.13 — ReDoS (GHSA-37ch-88jc-xwx2).
   path-to-regexp: '>=0.1.13 <0.2.0'
+  # ws >=8.0.0 <8.23.0 — agotamiento de memoria por pong automático sin límite
+  # (GHSA-37g9-w4hg-h9qr, HIGH). Transitiva de `mqtt`, cuyo rango `^8.18.3` ya
+  # admite la versión parcheada: el piso sólo impide que el lockfile se quede
+  # anclado en una versión vulnerable.
+  ws: '>=8.23.0 <9.0.0'

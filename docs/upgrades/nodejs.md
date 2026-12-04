@@ -12,7 +12,7 @@
 | :--- | :--- |
 | **Casos afectados** | 7 (03, 04, 05, 13, 14, 16, 17) |
 | **Cambios de versión registrados** | 7 |
-| **Advisories cerrados en dependencias de este stack** | 31 |
+| **Advisories cerrados en dependencias de este stack** | 32 |
 | **Riesgo de ruptura** | Bajo |
 
 ## Ventanas de soporte
@@ -101,6 +101,7 @@ Las rutas de esta tabla las verifica `scripts/validate_security_manifests.py` en
 | 17 | `proxy-addr` | `transitiva < 2.0.8` | `override >=2.0.8` | CRITICAL | GHSA-jqcg-44mw-7w3h | `cases/17-mqtt-rust-to-node/dest/pnpm-workspace.yaml` (override de pnpm) |
 | 17 | `body-parser` | `transitiva < 1.20.9` | `override >=1.20.9 <2.0.0` | HIGH | GHSA-27r3-jxmh-p828, GHSA-v422-hmwv-36x6 | `cases/17-mqtt-rust-to-node/dest/pnpm-workspace.yaml` (override de pnpm) |
 | 17 | `qs` | `transitiva <= 6.16.0` | `override >=6.16.1 <7.0.0` | MODERATE | GHSA-4mjr-xmp4-gh2g, GHSA-x5fp-wj9c-mxmx, GHSA-6pq8-jhm2-2vcw | `cases/17-mqtt-rust-to-node/dest/pnpm-workspace.yaml` (override de pnpm) |
+| 17 | `ws` | `transitiva >=8.0.0 <8.23.0` | `override >=8.23.0 <9.0.0` | HIGH | GHSA-37g9-w4hg-h9qr | `cases/17-mqtt-rust-to-node/dest/pnpm-workspace.yaml` (override de pnpm) |
 
 ## Riesgo y verificación
 

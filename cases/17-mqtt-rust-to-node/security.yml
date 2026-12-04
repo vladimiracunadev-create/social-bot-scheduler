@@ -119,6 +119,16 @@ dependencies:
     applied_in: "`cases/17-mqtt-rust-to-node/dest/pnpm-workspace.yaml` (override de pnpm)"
     note: >-
       Transitiva de express.
+  - ecosystem: "npm"
+    package: "ws"
+    from: "transitiva >=8.0.0 <8.23.0"
+    to: "override >=8.23.0 <9.0.0"
+    advisories:
+      - "GHSA-37g9-w4hg-h9qr"
+    severity: "HIGH"
+    applied_in: "`cases/17-mqtt-rust-to-node/dest/pnpm-workspace.yaml` (override de pnpm)"
+    note: >-
+      Transitiva de mqtt, cuyo rango ^8.18.3 ya admite la version parcheada.
   - ecosystem: "crates.io"
     package: "rumqttc"
     from: "0.24"
