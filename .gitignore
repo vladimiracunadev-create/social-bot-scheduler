@@ -74,3 +74,4 @@ site/
 # `python -m analytics.powerbi.cli export` y contienen datos de ejecucion.
 # La muestra sintetica (analytics/powerbi/samples/) si se versiona.
 analytics/powerbi/exports/
+analytics/streamlit/exports/

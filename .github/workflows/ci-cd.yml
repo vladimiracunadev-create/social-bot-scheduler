@@ -173,6 +173,11 @@ jobs:
           pip install -r cases/01-python-to-php/origin/requirements.txt
           pip install -r cases/02-python-to-go/origin/requirements.txt
           pip install black flake8 mypy pytest pytest-cov types-requests pip-audit
+          # polars: motor de calculo de la capa analitica interactiva
+          # (analytics/streamlit). Se instala aqui para que los indicadores se
+          # prueben en CI. streamlit NO se instala: solo hace falta para abrir
+          # la aplicacion, y ninguna prueba la abre.
+          pip install 'polars>=1.0,<2.0'
 
       - name: Python dependency audit
         run: pip-audit --ignore-vuln CVE-2026-1703

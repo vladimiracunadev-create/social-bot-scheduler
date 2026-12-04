@@ -231,9 +231,10 @@ Leyenda de verificación, igual que en la documentación de Power BI:
 | 09, 13, 16 | Power BI | ✅ Completo | 🟢 Real (ver [POWER_BI_INTEGRATION.md](POWER_BI_INTEGRATION.md)) |
 | — | Guardia de recursos Docker | ✅ Completo | 🟢 Real |
 | — | `analytics/common` | ✅ Completo | 🟢 Real |
-| 01, 02, 10 | Metabase | 🚧 En curso | — |
+| **04** | **Streamlit + Polars** | **✅ Completo** | 🟢 Real (ver [STREAMLIT_INTEGRATION.md](STREAMLIT_INTEGRATION.md)) |
+| 12 | Streamlit + Polars | 🚧 Pendiente | — |
+| 01, 02, 10 | Metabase | 🚧 Pendiente | — |
 | 03 | Apache Superset | 🚧 Pendiente | — |
-| 04, 12 | Streamlit + Polars | 🚧 Pendiente | — |
 | 10 | dbt | 🚧 Pendiente | — |
 | 06, 17 | Grafana | 🚧 Pendiente | — |
 | 05, 20 | Apache ECharts | 🚧 Pendiente | — |
@@ -252,6 +253,7 @@ tiene documentación y datos de ejemplo **no** se declara completa.
 ## Documentos relacionados
 
 - [POWER_BI_INTEGRATION.md](POWER_BI_INTEGRATION.md) — el patrón de referencia.
+- [STREAMLIT_INTEGRATION.md](STREAMLIT_INTEGRATION.md) — analítica interactiva del caso 04.
 - [DOCKER_RESOURCES.md](DOCKER_RESOURCES.md) — consumo y limpieza segura.
 - [CASES_INDEX.md](CASES_INDEX.md) — los 20 casos de la matriz.
 - [LIMITATIONS.md](LIMITATIONS.md) — límites conocidos del laboratorio.

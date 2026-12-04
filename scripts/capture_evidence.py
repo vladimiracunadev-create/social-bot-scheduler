@@ -121,6 +121,11 @@ def capturar(
         "--headless=new",
         "--disable-gpu",
         "--hide-scrollbars",
+        # Sin esto, una aplicación que pinta después de `load` (Streamlit, que
+        # recibe su contenido por websocket, o cualquier gráfico de Vega) sale
+        # en blanco: el navegador fotografía antes de que el compositor haya
+        # dibujado. Con el flag, espera a que todas las etapas terminen.
+        "--run-all-compositor-stages-before-draw",
         f"--window-size={ancho},{alto}",
         f"--virtual-time-budget={espera_ms}",
         f"--screenshot={salida}",

@@ -1,0 +1,27 @@
+{
+  "layer": "streamlit",
+  "contract_version": "1.0.0",
+  "generated_at": "2026-12-04T01:03:42+00:00",
+  "cases": [
+    "04"
+  ],
+  "sources": {
+    "04": "datos sintéticos (analytics/streamlit/sample_data.py)"
+  },
+  "datasets": [
+    {
+      "dataset": "case04_posts",
+      "file": "case04_posts.csv",
+      "rows": 8,
+      "sha256": "f72d55424dcb06d30d62789beb208d2d9dd8b91c957b0ab7c9b1e24857d9fe4a",
+      "columns": [
+        "id",
+        "channel",
+        "scheduled_at",
+        "created_at",
+        "text"
+      ]
+    }
+  ],
+  "total_rows": 8
+}

@@ -1,0 +1,19 @@
+# Dependencias de la capa de analítica interactiva (casos 04 y, próximamente, 12).
+#
+# Deliberadamente SEPARADAS de requirements.txt del repositorio: sólo las
+# necesita quien quiera abrir la aplicación. El laboratorio arranca, se verifica
+# y pasa el CI sin ninguna de las dos.
+#
+# Instalación:
+#   pip install -r analytics/streamlit/requirements.txt
+#
+# El CI instala únicamente `polars`, que es lo que necesitan las pruebas de los
+# indicadores. `streamlit` sólo hace falta para ver la aplicación.
+
+# Cálculo de los indicadores. Esquema explícito al leer y arranque rápido, que
+# es lo que importa en un proceso que se abre y se cierra.
+polars>=1.0,<2.0
+
+# La aplicación. Convierte el módulo de presentación en una web local sin
+# servidor que administrar.
+streamlit>=1.35,<2.0
