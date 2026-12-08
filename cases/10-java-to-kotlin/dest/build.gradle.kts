@@ -2,7 +2,7 @@
 // Case 10 — Receptor Kotlin/Ktor (no-bloqueante) + PostgreSQL.
 // ==================================================================================================
 plugins {
-    kotlin("jvm") version "2.0.21"
+    kotlin("jvm") version "2.5.0"
     kotlin("plugin.serialization") version "2.0.21"
     application
     id("com.gradleup.shadow") version "8.3.11"
